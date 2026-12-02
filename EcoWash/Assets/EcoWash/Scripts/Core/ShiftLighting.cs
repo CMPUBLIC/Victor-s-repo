@@ -36,8 +36,8 @@ namespace EcoWash
                 foreach (var l in warningLights)
                     if (l != null) l.enabled = !day;
 
-            var cam = Camera.main;
-            if (cam != null) cam.backgroundColor = RenderSettings.fogColor;
+            foreach (var cam in FindObjectsOfType<Camera>(true))
+                cam.backgroundColor = RenderSettings.fogColor;
         }
     }
 }

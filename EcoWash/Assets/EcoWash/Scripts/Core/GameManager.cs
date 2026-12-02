@@ -19,6 +19,8 @@ namespace EcoWash
         public ToolController tools;
         public ShiftLighting lighting;
         public GameUI ui;
+        public FirstPersonController player;
+        public Material scaffoldMaterial;
 
         public GameState State { get; private set; }
         public PlayerProfile Profile { get; private set; }
@@ -28,6 +30,8 @@ namespace EcoWash
         public JobOptions PendingOptions { get; } = new JobOptions();
 
         GameObject _machine;
+        ScaffoldBuilder _scaffold;
+        public ScaffoldBuilder Scaffold => _scaffold;
         readonly List<AssistantDrone> _drones = new List<AssistantDrone>();
 
         void Awake()
@@ -49,13 +53,16 @@ namespace EcoWash
             if (State == GameState.Washing)
             {
                 if (Input.GetKeyDown(KeyCode.F) && CanCertify) Certify();
-                if (Input.GetKeyDown(KeyCode.Escape)) ui.TogglePause();
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) ui.TogglePause();
+                // clicking back into the game view re-captures the mouse
+                if (Cursor.lockState != CursorLockMode.Locked && !ui.OverlayOpen && Input.GetMouseButtonDown(0)) LockCursor(true);
             }
         }
 
         // ------------------------------------------------------------------ navigation
         public void GoToTitle()
         {
+            SetFirstPerson(false);
             State = GameState.Title;
             if (_machine == null) ShowcaseMachine(database.machines[Random.Range(0, database.machines.Count)]);
             orbitCamera.inputEnabled = false;
@@ -65,6 +72,7 @@ namespace EcoWash
 
         public void GoToJobBoard()
         {
+            SetFirstPerson(false);
             State = GameState.JobBoard;
             orbitCamera.inputEnabled = false;
             orbitCamera.autoSpin = true;
@@ -122,6 +130,8 @@ namespace EcoWash
             var b = Surface.Renderer.bounds;
             Vector3 offset = bayAnchor.position - new Vector3(b.center.x, b.min.y, b.center.z);
             _machine.transform.position += offset;
+            Physics.SyncTransforms();
+            _scaffold = ScaffoldBuilder.Build(Surface, scaffoldMaterial, bayAnchor);
             orbitCamera.Frame(Surface.Renderer.bounds, snap: State == GameState.Title);
         }
 
@@ -130,7 +140,9 @@ namespace EcoWash
             foreach (var d in _drones) if (d != null) Destroy(d.gameObject);
             _drones.Clear();
             if (_machine != null) Destroy(_machine);
+            if (_scaffold != null) Destroy(_scaffold.gameObject);
             _machine = null;
+            _scaffold = null;
             Surface = null;
         }
 
@@ -139,7 +151,13 @@ namespace EcoWash
             var m = PendingOptions.machine;
             int seed = Thickness(m, out float thick);
             State = GameState.Washing;
+            SetFirstPerson(false);
             SpawnMachine(m, thick, seed);
+            // only grime you can actually reach from the floor or the scaffold counts toward progress
+            float reach = 0f;
+            foreach (var t in database.tools)
+                if (t.Effectiveness(m.grime) >= 0.55f) reach = Mathf.Max(reach, t.Reach(m.toolScale));
+            Surface.CullOutOfReach(_scaffold.Eyes, reach);
             var opts = new JobOptions
             {
                 machine = m,
@@ -157,8 +175,13 @@ namespace EcoWash
             if (Profile.Owns(UpgradeEffect.SecondDrone, database))
                 _drones.Add(AssistantDrone.Spawn(transform, Surface, helperTool, tools, Session, 1));
 
-            orbitCamera.autoSpin = false;
-            orbitCamera.inputEnabled = true;
+            // the technician walks in from the front of the bay
+            var mb = Surface.Renderer.bounds;
+            Vector3 spawn = new Vector3(mb.center.x, bayAnchor.position.y + 0.05f, mb.min.z - 5.5f);
+            SetFirstPerson(true);
+            player.Teleport(spawn, 0f);
+            player.LookAt(new Vector3(mb.center.x, Mathf.Min(mb.center.y, 3f), mb.center.z));
+            tools.Select(tools.Current);   // the view model wakes with the player; equip now
             ui.ShowHud();
             if (!Profile.seenTutorial)
             {
@@ -181,6 +204,7 @@ namespace EcoWash
             foreach (var d in _drones) if (d != null) Destroy(d.gameObject);
             _drones.Clear();
 
+            SetFirstPerson(false);
             var r = EcoScoring.Evaluate(Session, Profile, database, certified);
             Profile.credits += certified ? r.Net : -(r.waterCost + r.energyCost + r.chemicalCost);
             Profile.totalFreshLiters += Session.freshLiters;
@@ -206,6 +230,27 @@ namespace EcoWash
             orbitCamera.autoSpin = true;
             State = GameState.Results;
             ui.ShowResults(r, Session);
+        }
+
+        // ------------------------------------------------------------------ first person
+        /// <summary>Switches between the menu orbit camera and the walking technician.</summary>
+        void SetFirstPerson(bool on)
+        {
+            if (player == null) return;
+            player.gameObject.SetActive(on);
+            player.inputEnabled = on;
+            orbitCamera.gameObject.SetActive(!on);
+            orbitCamera.inputEnabled = false;
+            orbitCamera.autoSpin = !on;
+            tools.cam = on ? player.cam : orbitCamera.GetComponent<Camera>();
+            LockCursor(on);
+            lighting.Apply(Session != null ? Session.options.shift : PendingOptions.shift);
+        }
+
+        public void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
         }
 
         // ------------------------------------------------------------------ upgrades

@@ -31,6 +31,11 @@ namespace EcoWash
         public float radius = 1f;
         [Tooltip("Grime removed per second at the centre of the brush.")]
         public float power = 2.5f;
+        [Tooltip("How far from your eyes the tool works, in metres (0 = default 4 m). Contact tools are short.")]
+        public float reach;
+
+        /// <summary>Reach for a machine of the given toolScale (big machines get bigger nozzles).</summary>
+        public float Reach(float toolScale) => (reach > 0f ? reach : 4f) * Mathf.Max(1f, Mathf.Sqrt(toolScale));
 
         [Header("Effectiveness per grime type (0-1)")]
         [Range(0, 1)] public float vsRust = 0.5f;

@@ -43,14 +43,8 @@ namespace EcoWash
         void BuildBody()
         {
             float s = Mathf.Max(0.25f, _scale * 0.7f);
-            var mat = new Material(Shader.Find("Standard"));
-            mat.color = new Color(0.85f, 0.88f, 0.9f);
-            mat.SetFloat("_Metallic", 0.4f);
-            mat.SetFloat("_Glossiness", 0.6f);
-            var accent = new Material(Shader.Find("Standard"));
-            accent.color = new Color(0.1f, 0.6f, 0.35f);
-            accent.EnableKeyword("_EMISSION");
-            accent.SetColor("_EmissionColor", new Color(0.1f, 0.9f, 0.5f) * 1.5f);
+            var mat = MatUtil.Standard(new Color(0.85f, 0.88f, 0.9f), 0.4f, 0.6f);
+            var accent = MatUtil.Standard(new Color(0.1f, 0.6f, 0.35f), 0f, 0.5f, new Color(0.1f, 0.9f, 0.5f) * 1.5f);
 
             Part(PrimitiveType.Sphere, Vector3.zero, new Vector3(0.6f, 0.35f, 0.6f) * s, mat);
             Part(PrimitiveType.Cylinder, new Vector3(0, 0.02f, 0) * s, new Vector3(0.75f, 0.03f, 0.75f) * s, accent);

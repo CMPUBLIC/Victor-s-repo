@@ -1,8 +1,9 @@
 # EcoWash — Heavy Machinery Restoration Division
 
-A Unity (2022.3, Built-in RP) cleaning sim about water conservation. You are the bay
-technician in an indoor restoration hangar. Decommissioned war machines arrive dirty, and
-you restore them while using as little fresh water, energy and harsh chemistry as you can.
+A Unity (2022.3, Built-in RP) first-person cleaning sim about water conservation. You are
+the bay technician in an indoor restoration hangar. Decommissioned war machines arrive
+dirty. You walk the bay and climb the scaffolding around each one with your equipment,
+restoring it while using as little fresh water, energy and harsh chemistry as you can.
 
 ## Play it
 
@@ -12,14 +13,18 @@ you restore them while using as little fresh water, energy and harsh chemistry a
 
 | Input | Action |
 |---|---|
-| Hold LMB | Use the current tool on the machine (aim with the cursor ring) |
-| RMB-drag / WASD | Orbit the machine |
-| Q / E | Move the camera focus down / up |
-| Mouse wheel | Zoom |
-| 1-5 or Shift+Wheel | Switch tool |
+| WASD / mouse | Walk / look |
+| Shift / Space | Sprint / jump |
+| W facing a ladder | Climb (S to climb down, Space to let go) |
+| Hold LMB | Use the equipped tool on whatever is under the crosshair |
+| 1-5 or mouse wheel | Equip a different tool |
 | Tab | Scan: leftover grime glows for a couple of seconds |
 | F | Certify & release (once you reach the clean target) |
-| Esc | Pause / abandon |
+| Esc / P | Pause (click the game view to recapture the mouse) |
+
+Each tool has a **reach**. The crosshair turns green when the surface is close enough and
+red when it's too far. Contact tools like the Rust Converter (2.6 m) and Vine Cutter
+(2.8 m) mean you have to get up on the scaffold. The Pressure Washer reaches 6.5 m.
 
 ## The machines (contracts)
 
@@ -32,6 +37,24 @@ you restore them while using as little fresh water, energy and harsh chemistry a
 
 The Pressure Washer works on everything but uses a lot of water. The eco score compares
 your fresh-water use against a "conventional" pressure-wash estimate for that exact machine.
+
+## Scaffolding
+
+`ScaffoldBuilder` erects scaffolding around whatever machine is in the bay:
+
+1. The bay is sampled on a 1.25 m grid, one level every 2.4 m up to the machine's height.
+2. A deck cell is placed where the plank and a person's headroom are clear of the machine
+   and the hull is within working distance. Rings are then widened by one cell so the
+   platforms join into walkways.
+3. Open sides get guard rails. Sides facing the machine stay open so you can work.
+4. Each deck cluster gets one or more ladders through yellow hatches from the level below.
+   Clusters that can't be reached are dropped.
+5. All of it is one combined mesh. The colliders sit on the Ignore Raycast layer, so they
+   block walking but not spraying, since the decks are open grating.
+
+When a job starts, any grime that can't be reached from the floor or a deck (within the
+reach of a tool that works on it, with clear line of sight) is left out of the clean %.
+That keeps the target always achievable.
 
 ## How it maps to the original EcoWash brief
 
@@ -54,7 +77,9 @@ Assets/EcoWash/
   Resources/      Runtime materials (grime shader, spray particles)
   Scenes/         RestorationBay.unity
   Scripts/Core    GameManager, JobSession, EcoScoring, CommunityChallenge, PlayerProfile, ShiftLighting
-  Scripts/Washing GrimeSurface (mask painting), ToolController, OrbitCamera, SprayEffects, AssistantDrone
+  Scripts/Player  FirstPersonController, Ladder, ToolViewModel (held equipment)
+  Scripts/Washing GrimeSurface (mask painting + reach culling), ScaffoldBuilder, MeshBuilder,
+                  ToolController, OrbitCamera (menus), SprayEffects, AssistantDrone
   Scripts/UI      GameUI (all screens, built in code), UIKit
   Scripts/Editor  EcoWashSetup (one-click setup), ModelImportSettings (FBX import rules)
   Shaders/        MachineGrime (vertex-colour paint + triplanar grime + mask), Environment (hangar)

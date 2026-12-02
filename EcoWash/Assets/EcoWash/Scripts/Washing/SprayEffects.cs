@@ -184,8 +184,10 @@ namespace EcoWash
                 float t = i / (float)fade;
                 data[i] = data[i] * t + data[len - fade + i] * (1 - t);
             }
-            _noise = AudioClip.Create("SprayNoise", len - fade, 1, rate, false);
-            _noise.SetData(data, 0);
+            var loop = new float[len - fade];
+            System.Array.Copy(data, loop, loop.Length);
+            _noise = AudioClip.Create("SprayNoise", loop.Length, 1, rate, false);
+            _noise.SetData(loop, 0);
             return _noise;
         }
     }

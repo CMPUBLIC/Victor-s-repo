@@ -1,21 +1,26 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace EcoWash
 {
+    public enum AimState { Nothing, InReach, OutOfReach }
+
     /// <summary>
-    /// The technician's hands: picks tools, aims at the cursor, cleans the machine and
-    /// meters every litre, kWh and chemical unit into the JobSession.
+    /// The technician's equipment: switches the equipped tool, aims from the crosshair,
+    /// cleans the machine within the tool's reach and meters every litre, kWh and chemical
+    /// unit into the JobSession.
     /// </summary>
     public class ToolController : MonoBehaviour
     {
         public Camera cam;
         public SprayEffects effects;
+        public ToolViewModel viewModel;
 
         public ToolDefinition Current { get; private set; }
         public bool Spraying { get; private set; }
-        public bool AimingAtMachine { get; private set; }
+        public bool AimingAtMachine => Aim == AimState.InReach;
+        public AimState Aim { get; private set; }
         public float FreshRate { get; private set; }     // L/s right now, for the HUD
+        public float CurrentReach { get; private set; }
 
         GameDatabase _db;
         PlayerProfile _profile;
@@ -29,8 +34,9 @@ namespace EcoWash
             _profile = profile;
             _session = session;
             _surface = surface;
-            effects.scale = session.Machine.toolScale;
+            effects.scale = Mathf.Max(0.4f, session.Machine.toolScale);
             if (Current == null && db.tools.Count > 0) Current = db.tools[0];
+            if (viewModel != null) viewModel.Equip(Current);
         }
 
         public void End()
@@ -39,11 +45,15 @@ namespace EcoWash
             _session = null;
             _surface = null;
             Spraying = false;
+            Aim = AimState.Nothing;
+            if (viewModel != null) viewModel.SetActive(false);
         }
 
         public void Select(ToolDefinition tool)
         {
-            if (tool != null) Current = tool;
+            if (tool == null) return;
+            Current = tool;
+            if (viewModel != null) viewModel.Equip(tool);
         }
 
         void Update()
@@ -53,28 +63,37 @@ namespace EcoWash
             {
                 Spraying = false;
                 effects.Idle(Time.unscaledDeltaTime);
+                if (viewModel != null) viewModel.SetActive(false);
                 return;
             }
 
-            foreach (var t in _db.tools)
-                if (t != null && Input.GetKeyDown(t.hotkey)) Current = t;
-            float wheel = Input.GetKey(KeyCode.LeftShift) ? Input.mouseScrollDelta.y : 0f;
-            if (Mathf.Abs(wheel) > 0.01f)
+            bool locked = Cursor.lockState == CursorLockMode.Locked;
+            if (locked)
             {
-                int i = _db.tools.IndexOf(Current);
-                Current = _db.tools[(i + (wheel < 0 ? 1 : _db.tools.Count - 1)) % _db.tools.Count];
+                foreach (var t in _db.tools)
+                    if (t != null && Input.GetKeyDown(t.hotkey)) Select(t);
+                float wheel = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(wheel) > 0.01f)
+                {
+                    int i = _db.tools.IndexOf(Current);
+                    Select(_db.tools[(i + (wheel < 0 ? 1 : _db.tools.Count - 1)) % _db.tools.Count]);
+                }
             }
 
             var m = _session.Machine;
             float s = m.toolScale;
             float radius = Current.radius * s;
-            bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-            AimingAtMachine = Physics.Raycast(ray, out RaycastHit hit, 400f) &&
+            CurrentReach = Current.Reach(s);
+            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            bool hitMachine = Physics.Raycast(ray, out RaycastHit hit, 200f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
                               hit.collider.GetComponentInParent<GrimeSurface>() == _surface;
-            _surface.SetBrush(AimingAtMachine ? hit.point : Vector3.zero, radius, Current.uiColor, AimingAtMachine && !overUI);
+            Aim = !hitMachine ? AimState.Nothing : hit.distance <= CurrentReach ? AimState.InReach : AimState.OutOfReach;
+            bool showRing = hitMachine && hit.distance <= CurrentReach * 1.6f;
+            _surface.SetBrush(hitMachine ? hit.point : Vector3.zero, radius,
+                              Aim == AimState.InReach ? Current.uiColor : new Color(1f, 0.25f, 0.2f), showRing);
 
-            Spraying = Input.GetMouseButton(0) && !overUI && !Input.GetMouseButton(1);
+            Spraying = locked && Input.GetMouseButton(0);
+            if (viewModel != null) viewModel.SetActive(Spraying);
             FreshRate = 0f;
             if (Spraying)
             {
@@ -82,7 +101,7 @@ namespace EcoWash
                 FreshRate = fresh / Mathf.Max(dt, 1e-5f);
                 _session.AddToolTime(Current, dt);
 
-                if (AimingAtMachine)
+                if (Aim == AimState.InReach)
                 {
                     float power = Current.power * Current.Effectiveness(_surface.Grime);
                     if (Current.UsesChemical && _session.options.chemical == Chemical.Solvent)
@@ -92,9 +111,9 @@ namespace EcoWash
                     _surface.Clean(hit.point, ray.direction, radius, power * dt);
                 }
 
-                Vector3 nozzle = cam.transform.TransformPoint(new Vector3(0.45f, -0.35f, 0.9f));
-                Vector3 target = AimingAtMachine ? hit.point : ray.GetPoint(Mathf.Min(40f, 8f * s + 6f));
-                effects.Spray(nozzle, target, AimingAtMachine ? hit.normal : -ray.direction, AimingAtMachine,
+                Vector3 nozzle = viewModel != null ? viewModel.Nozzle.position : cam.transform.TransformPoint(new Vector3(0.3f, -0.3f, 0.8f));
+                Vector3 target = Aim == AimState.InReach ? hit.point : ray.GetPoint(Mathf.Min(CurrentReach, hitMachine ? hit.distance : CurrentReach));
+                effects.Spray(nozzle, target, Aim == AimState.InReach ? hit.normal : -ray.direction, Aim == AimState.InReach,
                               Current.style, GrimeInfo.UiColor(_surface.Grime), dt);
                 if (Current.UsesWater) _wetness = Mathf.Min(1f, _wetness + dt * 0.5f);
             }
@@ -102,7 +121,7 @@ namespace EcoWash
             {
                 effects.Idle(dt);
             }
-            if (Input.GetKeyDown(KeyCode.Tab)) _scan = 2.5f;
+            if (locked && Input.GetKeyDown(KeyCode.Tab)) _scan = 2.5f;
             _scan = Mathf.Max(0f, _scan - dt);
             _surface.SetScan(Mathf.Clamp01(_scan));
             _wetness = Mathf.Max(0f, _wetness - dt * 0.05f);

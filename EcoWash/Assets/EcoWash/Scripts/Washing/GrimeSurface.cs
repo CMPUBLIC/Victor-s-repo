@@ -115,12 +115,13 @@ namespace EcoWash
                 cmds[k * R + 4] = new RaycastCommand(p, (n - b * 1.2f).normalized, qp, dist);
             }
             RaycastCommand.ScheduleBatch(cmds, hits, 256, 1).Complete();
+            var own = GetComponent<MeshCollider>();
             int hidden = 0;
             for (int k = 0; k < ids.Count; k++)
             {
                 bool escapes = false;
                 for (int r = 0; r < R && !escapes; r++)
-                    if (hits[k * R + r].collider == null) escapes = true;
+                    if (hits[k * R + r].collider != own) escapes = true;   // nothing, or the hangar/floor first
                 if (!escapes)
                 {
                     _area[ids[k]] = 0f;   // still drawn, but no longer counts toward progress
@@ -324,6 +325,129 @@ namespace EcoWash
             var mats = new Material[Mathf.Max(1, mesh.subMeshCount)];
             for (int i = 0; i < mats.Length; i++) mats[i] = _material;
             Renderer.sharedMaterials = mats;
+        }
+
+        /// <summary>Distance from a world point to the nearest surface texel (capped at maxDist).</summary>
+        public float DistanceToSurface(Vector3 worldPoint, float maxDist)
+        {
+            if (_pos == null) return float.MaxValue;
+            Vector3 p = transform.InverseTransformPoint(worldPoint);
+            float r = maxDist / Mathf.Max(1e-4f, transform.lossyScale.x);
+            float best = r * r;
+            bool found = false;
+            int reach = Mathf.CeilToInt(r / _cellSize);
+            Vector3 g = (p - _gridMin) / _cellSize;
+            int cx = Mathf.FloorToInt(g.x), cy = Mathf.FloorToInt(g.y), cz = Mathf.FloorToInt(g.z);
+            for (int z = Mathf.Max(0, cz - reach); z <= Mathf.Min(_dims.z - 1, cz + reach); z++)
+            for (int y = Mathf.Max(0, cy - reach); y <= Mathf.Min(_dims.y - 1, cy + reach); y++)
+            for (int x = Mathf.Max(0, cx - reach); x <= Mathf.Min(_dims.x - 1, cx + reach); x++)
+            {
+                int c = (z * _dims.y + y) * _dims.x + x;
+                for (int k = _cellStart[c]; k < _cellStart[c + 1]; k++)
+                {
+                    float d2 = (_pos[_cellItems[k]] - p).sqrMagnitude;
+                    if (d2 < best) { best = d2; found = true; }
+                }
+            }
+            return found ? Mathf.Sqrt(best) * transform.lossyScale.x : float.MaxValue;
+        }
+
+        /// <summary>How many texels were dropped because no standing spot is within tool reach.</summary>
+        public int OutOfReachTexels { get; private set; }
+
+        /// <summary>
+        /// Drops texels that the technician cannot reach from any standing position (floor or
+        /// scaffold deck) with clear line of sight, so the clean target is always achievable.
+        /// </summary>
+        public void CullOutOfReach(System.Collections.Generic.List<Vector3> eyes, float reach)
+        {
+            OutOfReachTexels = 0;
+            if (eyes == null || eyes.Count == 0) return;
+            // hash eyes into a grid with cell = reach
+            var grid = new System.Collections.Generic.Dictionary<Vector3Int, System.Collections.Generic.List<int>>();
+            Vector3Int Key(Vector3 v) => new Vector3Int(Mathf.FloorToInt(v.x / reach), Mathf.FloorToInt(v.y / reach), Mathf.FloorToInt(v.z / reach));
+            for (int e = 0; e < eyes.Count; e++)
+            {
+                var key = Key(eyes[e]);
+                if (!grid.TryGetValue(key, out var list)) grid[key] = list = new System.Collections.Generic.List<int>();
+                list.Add(e);
+            }
+
+            const int MaxEyes = 3;
+            var texels = new System.Collections.Generic.List<int>();
+            var cmdList = new System.Collections.Generic.List<RaycastCommand>();
+            var owners = new System.Collections.Generic.List<int>();
+            var qp = new QueryParameters(Physics.DefaultRaycastLayers, false, QueryTriggerInteraction.Ignore, false);
+            float r2 = reach * reach;
+            var bestIdx = new int[MaxEyes];
+            var bestD = new float[MaxEyes];
+            for (int i = 0; i < _area.Length; i++)
+            {
+                if (_area[i] <= 0f) continue;
+                Vector3 n = transform.TransformDirection(_nrm[i]).normalized;
+                Vector3 p = transform.TransformPoint(_pos[i]) + n * 0.03f;
+                for (int q = 0; q < MaxEyes; q++) { bestIdx[q] = -1; bestD[q] = float.MaxValue; }
+                var kp = Key(p);
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (!grid.TryGetValue(new Vector3Int(kp.x + dx, kp.y + dy, kp.z + dz), out var list)) continue;
+                    foreach (int e in list)
+                    {
+                        Vector3 to = eyes[e] - p;
+                        float d2 = to.sqrMagnitude;
+                        if (d2 > r2 || Vector3.Dot(to, n) <= 0f) continue;   // too far, or behind the surface
+                        // keep the MaxEyes nearest
+                        int worst = 0;
+                        for (int q = 1; q < MaxEyes; q++) if (bestD[q] > bestD[worst]) worst = q;
+                        if (d2 < bestD[worst]) { bestD[worst] = d2; bestIdx[worst] = e; }
+                    }
+                }
+                texels.Add(i);
+                bool any = false;
+                for (int q = 0; q < MaxEyes; q++)
+                {
+                    if (bestIdx[q] < 0) continue;
+                    Vector3 to = eyes[bestIdx[q]] - p;
+                    cmdList.Add(new RaycastCommand(p, to.normalized, qp, to.magnitude));
+                    owners.Add(texels.Count - 1);
+                    any = true;
+                }
+                if (!any) owners.Add(-(texels.Count)); // marker: no candidate eyes (handled below)
+            }
+
+            var reachable = new bool[texels.Count];
+            if (cmdList.Count > 0)
+            {
+                var cmds = new NativeArray<RaycastCommand>(cmdList.ToArray(), Allocator.TempJob);
+                var hits = new NativeArray<RaycastHit>(cmdList.Count, Allocator.TempJob);
+                RaycastCommand.ScheduleBatch(cmds, hits, 256, 1).Complete();
+                int c = 0;
+                foreach (int o in owners)
+                {
+                    if (o < 0) continue;
+                    if (hits[c].collider == null) reachable[o] = true;   // clear line of sight
+                    c++;
+                }
+                cmds.Dispose();
+                hits.Dispose();
+            }
+            for (int t = 0; t < texels.Count; t++)
+            {
+                if (reachable[t]) continue;
+                _area[texels[t]] = 0f;
+                OutOfReachTexels++;
+            }
+            RecomputeTotals();
+        }
+
+        void RecomputeTotals()
+        {
+            _initialTotal = 0f;
+            for (int i = 0; i < _amount.Length; i++) _initialTotal += _amount[i] * _area[i];
+            _remaining = _initialTotal;
+            _counted = null;
         }
 
         // ------------------------------------------------------------------ cleaning

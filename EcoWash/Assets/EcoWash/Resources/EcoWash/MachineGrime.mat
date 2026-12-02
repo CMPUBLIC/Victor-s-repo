@@ -40,6 +40,7 @@ Material:
     - _GrimeScale: 0.4
     - _GrimeSmoothness: 0.2
     - _Metallic: 0.55
+    - _Scan: 0
     - _Wetness: 0
     m_Colors:
     - _BrushColor: {r: 0.19999996, g: 0.9, b: 1, a: 1}

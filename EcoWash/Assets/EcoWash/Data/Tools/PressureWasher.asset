@@ -21,6 +21,7 @@ MonoBehaviour:
   style: 0
   radius: 1.1
   power: 3
+  reach: 6.5
   vsRust: 0.12
   vsMud: 1
   vsVines: 0.3

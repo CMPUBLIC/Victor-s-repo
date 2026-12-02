@@ -57,6 +57,11 @@ namespace EcoWash.EditorTools
             spray.mainTexture = AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd");
             EditorUtility.SetDirty(spray);
 
+            var std = LoadOrCreate(Root + "/Resources/EcoWash/StandardTemplate.mat", () => new Material(Shader.Find("Standard")));
+            std.EnableKeyword("_EMISSION");                 // keeps the emissive variant in builds
+            std.SetColor("_EmissionColor", Color.black);
+            EditorUtility.SetDirty(std);
+
             string wearPath = Root + "/Materials/HangarWear.asset";
             var wear = AssetDatabase.LoadAssetAtPath<Texture2D>(wearPath);
             if (wear == null)
@@ -80,7 +85,7 @@ namespace EcoWash.EditorTools
 
             var pw = Tool("PressureWasher", t =>
             {
-                t.toolId = "pressure"; t.displayName = "Pressure Washer"; t.hotkey = KeyCode.Alpha1;
+                t.toolId = "pressure"; t.reach = 6.5f; t.displayName = "Pressure Washer"; t.hotkey = KeyCode.Alpha1;
                 t.description = "High-pressure water. Strips mud and grit fast - and drinks water just as fast.";
                 t.uiColor = new Color(0.35f, 0.75f, 1f); t.style = SprayStyle.Water;
                 t.radius = 1.1f; t.power = 3.0f;
@@ -89,7 +94,7 @@ namespace EcoWash.EditorTools
             });
             var foam = Tool("FoamLance", t =>
             {
-                t.toolId = "foam"; t.displayName = "Foam Lance"; t.hotkey = KeyCode.Alpha2;
+                t.toolId = "foam"; t.reach = 5.0f; t.displayName = "Foam Lance"; t.hotkey = KeyCode.Alpha2;
                 t.description = "Detergent foam lifts grime so a low-volume rinse carries it away. A quarter of the water.";
                 t.uiColor = new Color(0.9f, 0.95f, 1f); t.style = SprayStyle.Foam;
                 t.radius = 1.4f; t.power = 1.8f;
@@ -98,7 +103,7 @@ namespace EcoWash.EditorTools
             });
             var rust = Tool("RustConverter", t =>
             {
-                t.toolId = "rust"; t.displayName = "Rust Converter"; t.hotkey = KeyCode.Alpha3;
+                t.toolId = "rust"; t.reach = 2.6f; t.displayName = "Rust Converter"; t.hotkey = KeyCode.Alpha3;
                 t.description = "Wire brush + converter gel turns corrosion into a stable primer layer. No water.";
                 t.uiColor = new Color(1f, 0.55f, 0.2f); t.style = SprayStyle.Brush;
                 t.radius = 1.0f; t.power = 3.2f;
@@ -107,7 +112,7 @@ namespace EcoWash.EditorTools
             });
             var cutter = Tool("VineCutter", t =>
             {
-                t.toolId = "cutter"; t.displayName = "Thermal Vine Cutter"; t.hotkey = KeyCode.Alpha4;
+                t.toolId = "cutter"; t.reach = 2.8f; t.displayName = "Thermal Vine Cutter"; t.hotkey = KeyCode.Alpha4;
                 t.description = "Heated blade severs overgrowth at the stem - no herbicides, no water.";
                 t.uiColor = new Color(0.45f, 1f, 0.35f); t.style = SprayStyle.Cutter;
                 t.radius = 1.0f; t.power = 3.5f;
@@ -116,7 +121,7 @@ namespace EcoWash.EditorTools
             });
             var air = Tool("AirBlower", t =>
             {
-                t.toolId = "air"; t.displayName = "Air Blower"; t.hotkey = KeyCode.Alpha5;
+                t.toolId = "air"; t.reach = 4.5f; t.displayName = "Air Blower"; t.hotkey = KeyCode.Alpha5;
                 t.description = "Compressed air lifts loose dust and dirt without a single drop of water.";
                 t.uiColor = new Color(0.85f, 0.8f, 0.6f); t.style = SprayStyle.Air;
                 t.radius = 1.5f; t.power = 2.0f;
@@ -248,6 +253,15 @@ namespace EcoWash.EditorTools
                 init(t);
                 AssetDatabase.CreateAsset(t, path);
             }
+            else if (t.reach <= 0f)
+            {
+                // assets made before first-person mode: take the new reach value only
+                var fresh = ScriptableObject.CreateInstance<ToolDefinition>();
+                init(fresh);
+                t.reach = fresh.reach;
+                Object.DestroyImmediate(fresh);
+                EditorUtility.SetDirty(t);
+            }
             return t;
         }
 
@@ -299,6 +313,9 @@ namespace EcoWash.EditorTools
                     r.shadowCastingMode = part == "Hangar_Roof" ? ShadowCastingMode.TwoSided : ShadowCastingMode.On;
                 }
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+                if (part != "Hangar_Roof")   // walkable: floor, walls, catwalks, stairs, props
+                    foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                        mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
             }
 
             // lighting
@@ -356,6 +373,31 @@ namespace EcoWash.EditorTools
             probe.size = new Vector3(88, 34, 76);
             probe.intensity = 0.8f;
 
+            // the technician (first-person rig), inactive until a job starts
+            var playerGo = new GameObject("Technician", typeof(CharacterController));
+            var cc = playerGo.GetComponent<CharacterController>();
+            cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0);
+            cc.stepOffset = 0.45f; cc.slopeLimit = 50f; cc.skinWidth = 0.04f;
+            var fpc = playerGo.AddComponent<FirstPersonController>();
+            var pcamGo = new GameObject("PlayerCamera", typeof(Camera), typeof(AudioListener));
+            pcamGo.tag = "MainCamera";
+            pcamGo.transform.SetParent(playerGo.transform, false);
+            pcamGo.transform.localPosition = new Vector3(0, 1.65f, 0);
+            var pcam = pcamGo.GetComponent<Camera>();
+            pcam.clearFlags = CameraClearFlags.SolidColor;
+            pcam.backgroundColor = cam.backgroundColor;
+            pcam.fieldOfView = 70f;
+            pcam.nearClipPlane = 0.03f;
+            pcam.farClipPlane = 400f;
+            pcam.allowHDR = true;
+            pcam.allowMSAA = true;
+            fpc.cam = pcam;
+            var vmGo = new GameObject("ToolViewModel");
+            vmGo.transform.SetParent(pcamGo.transform, false);
+            var vm = vmGo.AddComponent<ToolViewModel>();
+            vm.player = fpc;
+            playerGo.SetActive(false);
+
             // game systems
             var bay = new GameObject("BayAnchor").transform;
             var gmGo = new GameObject("GameManager");
@@ -369,6 +411,7 @@ namespace EcoWash.EditorTools
             var tools = toolsGo.AddComponent<ToolController>();
             tools.cam = cam;
             tools.effects = toolsGo.AddComponent<SprayEffects>();
+            tools.viewModel = vm;
             var uiGo = new GameObject("UI");
             uiGo.transform.SetParent(gmGo.transform, false);
             var ui = uiGo.AddComponent<GameUI>();
@@ -378,6 +421,8 @@ namespace EcoWash.EditorTools
             gm.tools = tools;
             gm.lighting = lighting;
             gm.ui = ui;
+            gm.player = fpc;
+            gm.scaffoldMaterial = mats.env;
 
             lighting.Apply(Shift.OffPeak);
             EditorSceneManager.SaveScene(scene, ScenePath);

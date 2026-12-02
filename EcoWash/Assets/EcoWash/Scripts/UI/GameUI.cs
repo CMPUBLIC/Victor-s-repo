@@ -19,6 +19,8 @@ namespace EcoWash
         RectTransform _hudCleanFill, _hudTargetMarker;
         Image _hudCleanFillImg;
         Button _certifyBtn;
+        Image[] _crosshair;
+        Text _prompt;
         readonly List<(ToolDefinition tool, Image bg, Text label)> _toolSlots = new List<(ToolDefinition, Image, Text)>();
         float _tipTimer;
         int _tipIndex;
@@ -53,11 +55,14 @@ namespace EcoWash
             return _screen;
         }
 
+        public bool OverlayOpen => _overlay != null;
+
         void CloseOverlay()
         {
             if (_overlay != null) Destroy(_overlay.gameObject);
             _overlay = null;
             Time.timeScale = 1f;
+            if (_gm != null && _gm.State == GameState.Washing) _gm.LockCursor(true);
         }
 
         // ------------------------------------------------------------------ title
@@ -246,11 +251,11 @@ namespace EcoWash
 
             // toolbar (bottom centre)
             var bar = UIKit.Panel(s, "Tools", UIKit.PanelBg).rectTransform
-                .Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-560, 20), new Vector2(560, 150));
+                .Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-470, 14), new Vector2(330, 96));
             _hudTool = UIKit.Label(bar, "", 16, UIKit.TextDim, TextAnchor.MiddleCenter);
             _hudTool.rectTransform.Place(new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, 0), new Vector2(-10, 34));
-            var slots = UIKit.Rect("Slots", bar).Fill(10);
-            UIKit.HList(slots, 8);
+            var slots = UIKit.Rect("Slots", bar).Fill(6);
+            UIKit.HList(slots, 6);
             foreach (var t in _gm.database.tools)
             {
                 var tool = t;
@@ -261,22 +266,39 @@ namespace EcoWash
                 int stars = tool.Stars(m.grime);
                 string starStr = new string('★', stars) + new string('☆', 3 - stars);
                 string use = tool.UsesWater ? $"{tool.waterLitersPerSecond * m.toolScale * m.toolScale:0.#} L/s" : "no water";
+                label.fontSize = 14;
                 label.text = $"{UIKit.Col($"[{KeyName(tool.hotkey)}]", UIKit.Accent)} <b>{tool.displayName}</b>\n" +
-                             $"{UIKit.Col(starStr, stars >= 2 ? UIKit.Good : stars == 1 ? UIKit.Warn : UIKit.Bad)}  <size=13>{UIKit.Col(use, UIKit.TextDim)}</size>";
+                             $"{UIKit.Col(starStr, stars >= 2 ? UIKit.Good : stars == 1 ? UIKit.Warn : UIKit.Bad)} <size=12>{UIKit.Col(use + $" · {tool.Reach(m.toolScale):0.#} m", UIKit.TextDim)}</size>";
                 _toolSlots.Add((tool, b.GetComponent<Image>(), label));
             }
 
             // actions (bottom right)
-            var act = UIKit.Rect("Actions", s).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-330, 20), new Vector2(-20, 150));
+            var act = UIKit.Rect("Actions", s).Place(Vector2.one, Vector2.one, new Vector2(-420, -520), new Vector2(-20, -400));
             UIKit.VList(act, 8);
             _certifyBtn = UIKit.Button(act, "CERTIFY & RELEASE [F]", _gm.Certify, 18, new Color(0.08f, 0.35f, 0.25f, 0.95f));
-            UIKit.Size(_certifyBtn, 64, 64);
-            UIKit.Size(UIKit.Button(act, "PAUSE [ESC]", TogglePause, 16), 50, 50);
+            UIKit.Size(_certifyBtn, 60, 60);
+            UIKit.Size(UIKit.Button(act, "PAUSE [ESC / P]", TogglePause, 16), 44, 44);
 
             // controls (bottom left)
-            var ctl = UIKit.Label(s, UIKit.Col("LMB spray · RMB-drag / WASD orbit · Q/E height · Wheel zoom · 1-5 or Shift+Wheel tools · Tab scan for grime · F certify", UIKit.TextDim), 15, UIKit.Text);
-            ctl.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(20, 20), new Vector2(370, 150));
+            var ctl = UIKit.Label(s, UIKit.Col("WASD move · Mouse look · Shift sprint · Space jump · W at a ladder to climb · LMB use tool · 1-5 / Wheel equip · Tab scan · F certify · Esc pause", UIKit.TextDim), 15, UIKit.Text);
+            ctl.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(20, 14), new Vector2(470, 120));
             ctl.alignment = TextAnchor.LowerLeft;
+
+            // crosshair: four ticks + centre dot, tinted by reach
+            var ch = UIKit.Rect("Crosshair", s).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-20, -20), new Vector2(20, 20));
+            _crosshair = new Image[5];
+            Vector2[] offs = { new Vector2(0, 12), new Vector2(0, -12), new Vector2(12, 0), new Vector2(-12, 0), Vector2.zero };
+            for (int i = 0; i < 5; i++)
+            {
+                var tick = UIKit.Rect("Tick", ch);
+                tick.anchorMin = tick.anchorMax = new Vector2(0.5f, 0.5f);
+                tick.anchoredPosition = offs[i];
+                tick.sizeDelta = i == 4 ? new Vector2(4, 4) : (i < 2 ? new Vector2(2, 9) : new Vector2(9, 2));
+                _crosshair[i] = tick.gameObject.AddComponent<Image>();
+                _crosshair[i].raycastTarget = false;
+            }
+            _prompt = UIKit.Label(s, "", 18, UIKit.Text, TextAnchor.UpperCenter, FontStyle.Bold);
+            _prompt.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-300, -80), new Vector2(300, -30));
         }
 
         static string KeyName(KeyCode k) => k >= KeyCode.Alpha0 && k <= KeyCode.Alpha9 ? ((int)(k - KeyCode.Alpha0)).ToString() : k.ToString();
@@ -323,6 +345,17 @@ namespace EcoWash
                                 UIKit.Col($"({eff:P0} vs {GrimeInfo.Label(s.Machine.grime).ToLower()})", eff >= 0.55f ? UIKit.Good : UIKit.Bad);
             }
 
+            var aim = _gm.tools.Aim;
+            Color chCol = aim == AimState.InReach ? UIKit.Good : aim == AimState.OutOfReach ? UIKit.Bad : new Color(1f, 1f, 1f, 0.7f);
+            if (_crosshair != null) foreach (var img in _crosshair) img.color = chCol;
+            string prompt = "";
+            var fp = _gm.player;
+            if (Cursor.lockState != CursorLockMode.Locked && !OverlayOpen) prompt = "Click to take control";
+            else if (fp != null && fp.Climbing) prompt = "W / S climb · Space let go";
+            else if (fp != null && fp.NearLadder) prompt = "Face the ladder and hold W to climb";
+            else if (aim == AimState.OutOfReach) prompt = UIKit.Col($"Too far - {cur?.displayName} reaches {_gm.tools.CurrentReach:0.#} m. Get closer or climb the scaffold.", UIKit.Bad);
+            if (_prompt != null) _prompt.text = prompt;
+
             // contextual tips: warn about wasteful choices, otherwise rotate field notes
             _tipTimer -= Time.unscaledDeltaTime;
             if (_tipTimer <= 0f)
@@ -334,6 +367,9 @@ namespace EcoWash
                           "Switch tools - every wasted second costs water and credits.";
                 else if (cur != null && _gm.tools.Spraying && !_gm.tools.AimingAtMachine && cur.UsesWater)
                     tip = $"{UIKit.Col("SUPERVISOR:", UIKit.Warn)} You're spraying the floor. Water used off-target still counts.";
+                else if (_gm.Session.elapsed < 20f)
+                    tip = $"{UIKit.Col("SUPERVISOR:", UIKit.Warn)} Scaffolding is up around the machine. Ladders sit in the yellow hatches - " +
+                          "climb up to reach the higher armour. Press Tab to see where grime is left.";
                 else if (db.fieldNotes.Count > 0)
                     tip = $"{UIKit.Col("FIELD NOTE", UIKit.Good)}\n{db.fieldNotes[_tipIndex++ % db.fieldNotes.Count]}";
                 else tip = "";
@@ -497,8 +533,12 @@ namespace EcoWash
             Overlay("HOW TO PLAY",
                 "<b>Goal</b>  Clean each machine to the service target, then certify it. You're paid for the contract, " +
                 "plus an eco bonus for how little fresh water, energy and harsh chemistry you used.\n\n" +
-                "<b>Controls</b>  Hold LMB to use the current tool where the cursor ring is. RMB-drag or WASD to orbit, " +
-                "Q/E to move up and down, mouse wheel to zoom. Keys 1-5 (or Shift+Wheel) switch tools. Tab scans for leftover grime. F certifies. Esc pauses.\n\n" +
+                "<b>Controls</b>  You're on foot. WASD to walk, mouse to look, Shift to sprint, Space to jump. " +
+                "Hold LMB to use the equipped tool on whatever is under the crosshair - each tool has a limited reach " +
+                "(the crosshair turns green when you're close enough). 1-5 or the mouse wheel equips a different tool. " +
+                "Tab scans for leftover grime. F certifies. Esc pauses.\n\n" +
+                "<b>Scaffolding</b>  The bay crew erects scaffolding around every machine. Ladders sit in the yellow hatches: " +
+                "face the ladder and hold W to climb, Space to let go. Work your way up to reach the high armour.\n\n" +
                 "<b>Pick the right tool</b>  Each contamination has a tool that removes it best (shown by stars):\n" +
                 "  • Rust → Rust Converter & Brush (no water)\n  • Mud → Foam Lance (soak, then low-volume rinse)\n" +
                 "  • Vines → Thermal Vine Cutter (no water)\n  • Dust & dirt → Air Blower (no water)\n" +
@@ -512,6 +552,7 @@ namespace EcoWash
         {
             if (_overlay != null) Destroy(_overlay.gameObject);
             Time.timeScale = _gm.State == GameState.Washing ? 0f : 1f;
+            _gm.LockCursor(false);
             _overlay = UIKit.Rect("Overlay", _root).Fill();
             var dim = _overlay.gameObject.AddComponent<Image>();
             dim.color = new Color(0, 0.01f, 0.03f, 0.7f);
