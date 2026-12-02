@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2db7326c5811b46c7a0505080f64bfd8, type: 3}
+  m_Name: Skitter
+  m_EditorClassIdentifier: 
+  machineId: skitter
+  displayName: Skitter
+  designation: Four-legged maintenance drone
+  recoveredFrom: Desert supply depot
+  briefing: A small drone pulled from a sand-blown depot. It's covered in fine dust
+    that settled thickest on its top surfaces. Water would turn it to sludge - blow
+    it off dry.
+  modelPrefab: {fileID: 919132149155446097, guid: f05c5ae00a61049c99e8185ee9cbbf2e, type: 3}
+  modelEuler: {x: 0, y: 0, z: 0}
+  maskResolution: 256
+  grime: 3
+  grimeThickness: 1
+  basePay: 700
+  toolScale: 0.18
+  recommendedTool: {fileID: 11400000, guid: e5b453f883e654f1ba9aaa06559ae1f3, type: 2}
