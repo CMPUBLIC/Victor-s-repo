@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40e05ad4e93b8499ca7a65684f2d93a0, type: 3}
+  m_Name: RainCistern
+  m_EditorClassIdentifier: 
+  upgradeId: cistern
+  displayName: Rooftop Rain Cistern
+  category: Water
+  description: A quarter of the fresh water you'd draw from the mains comes from
+    harvested rain instead.
+  realWorldFact: Rainwater harvesting for non-drinking uses like washing reduces
+    demand on treated mains water.
+  cost: 1800
+  effect: 6
+  requires: {fileID: 0}

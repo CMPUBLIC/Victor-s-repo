@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2db7326c5811b46c7a0505080f64bfd8, type: 3}
+  m_Name: Juggernaut
+  m_EditorClassIdentifier: 
+  machineId: juggernaut
+  displayName: Juggernaut
+  designation: Heavy bipedal artillery walker
+  recoveredFrom: Flooded coastal test range
+  briefing: Decades in salt air have left this walker's armour scabbed with corrosion.
+    Stabilise the rust so the plating can be inspected - blasting it with water only
+    spreads the damage.
+  modelPrefab: {fileID: 919132149155446097, guid: d0ed9b9320fd24f9c93879c7ec92493b, type: 3}
+  modelEuler: {x: 0, y: 0, z: 0}
+  maskResolution: 512
+  grime: 0
+  grimeThickness: 1
+  basePay: 4000
+  toolScale: 1
+  recommendedTool: {fileID: 11400000, guid: 02e87f928925445948af96a39c545282, type: 2}

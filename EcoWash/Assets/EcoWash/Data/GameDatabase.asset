@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9288ebb8c214707a67d2c3c34a1a2f, type: 3}
+  m_Name: GameDatabase
+  m_EditorClassIdentifier: 
+  machines:
+  - {fileID: 11400000, guid: c0655c2efc036469d97426621d326d5d, type: 2}
+  - {fileID: 11400000, guid: e5f57dc3761da402292b72a718350bce, type: 2}
+  - {fileID: 11400000, guid: 3df55e29cb96f4113a4181aec252f256, type: 2}
+  - {fileID: 11400000, guid: 1ab32514018274d938dc4cccf20c62c5, type: 2}
+  tools:
+  - {fileID: 11400000, guid: 0cbdf213f6e9d41d484284d761c597c3, type: 2}
+  - {fileID: 11400000, guid: f4cf5ce41429d4c0fa237e3d9be27e4d, type: 2}
+  - {fileID: 11400000, guid: 02e87f928925445948af96a39c545282, type: 2}
+  - {fileID: 11400000, guid: 2fbe95188fdea4678bbbac8a87ad0f26, type: 2}
+  - {fileID: 11400000, guid: e5b453f883e654f1ba9aaa06559ae1f3, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 72e242290fa8d4ccfbc1625b982394c3, type: 2}
+  - {fileID: 11400000, guid: 6382f1ebc55df466183df19877ac4b0e, type: 2}
+  - {fileID: 11400000, guid: b8e8a229c10e54173a7caf0fbdcdcba6, type: 2}
+  - {fileID: 11400000, guid: 8297204ff9b9c497e8bb2abe25ecec77, type: 2}
+  - {fileID: 11400000, guid: 278872bc70a18449eb3b7b4ece364676, type: 2}
+  - {fileID: 11400000, guid: 5cdebc1546316411ba43549de63e9f75, type: 2}
+  - {fileID: 11400000, guid: 3f48245fd4c084c0893536d5729d13b4, type: 2}
+  economy:
+    freshWaterPerLiter: 0.25
+    recycledWaterPerLiter: 0.04
+    energyPerKwhPeak: 120
+    energyPerKwhOffPeak: 55
+    biodegradablePerUnit: 6
+    solventPerUnit: 3
+    solventPowerMultiplier: 1.5
+    peakPayBonus: 0.15
+    premiumPayBonus: 0.4
+    standardCleanTarget: 0.9
+    premiumCleanTarget: 0.98
+    maxEcoBonus: 0.3
+    reclaimerRecycleShare: 0.7
+    cisternShare: 0.25
+    lowFlowWaterMultiplier: 0.55
+    lowFlowPowerMultiplier: 1.1
+    solarEnergyCostMultiplier: 0.4
+    expansionPayMultiplier: 1.25
+    communityGoalLiters: 40000
+  fieldNotes:
+  - Storm drains usually flow straight to rivers and streams without treatment. Washing
+    vehicles on the street sends soap, oil and metals directly into waterways.
+  - Phosphates in some detergents act as fertiliser in rivers and lakes, feeding
+    algae blooms that starve the water of oxygen. Phosphate-free, biodegradable soaps
+    avoid this.
+  - Washing a car at home with a running hose can use several hundred litres. A trigger
+    nozzle that stops the flow between rinses saves most of that.
+  - Professional wash facilities send their wastewater to treatment, and many filter
+    and reuse it on the next vehicle.
+  - Dry methods - brushes, compressed air and waterless cleaners - can remove dust
+    without using any water at all.
+  - A tap dripping once per second wastes more than 10,000 litres a year. Fixing
+    leaks is one of the cheapest ways to save water.
+  - Running water-hungry equipment off-peak eases pressure on water and power networks
+    when demand is highest.
+  - Pulling or cutting weeds instead of spraying herbicide keeps chemicals out of
+    soil and groundwater.
+  - Treating and pumping drinking water uses energy. Every litre saved also cuts
+    the electricity behind it.
+  - Rust converters chemically turn iron oxide into a stable coating, so less metal
+    has to be blasted away and replaced.
+  - Only a tiny fraction of the water on Earth is fresh water that is easy for people
+    to reach. The rest is salty or locked in ice and deep underground.
+  - Community water-saving challenges work because small changes - shorter rinses,
+    fixed leaks - add up across thousands of people.

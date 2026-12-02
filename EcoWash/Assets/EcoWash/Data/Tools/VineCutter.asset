@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40d1bc0bab46d4cdeb73113330058ac1, type: 3}
+  m_Name: VineCutter
+  m_EditorClassIdentifier: 
+  toolId: cutter
+  displayName: Thermal Vine Cutter
+  hotkey: 52
+  description: Heated blade severs overgrowth at the stem - no herbicides, no water.
+  uiColor: {r: 0.45, g: 1, b: 0.35, a: 1}
+  style: 3
+  radius: 1
+  power: 3.5
+  vsRust: 0
+  vsMud: 0.05
+  vsVines: 1
+  vsDirt: 0.1
+  waterLitersPerSecond: 0
+  energyKwhPerSecond: 0.002
+  chemicalPerSecond: 0

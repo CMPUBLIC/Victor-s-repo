@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40e05ad4e93b8499ca7a65684f2d93a0, type: 3}
+  m_Name: WaterReclaimer
+  m_EditorClassIdentifier: 
+  upgradeId: reclaimer
+  displayName: Greywater Reclaimer
+  category: Water
+  description: 'Filters and reuses wash water: 70% of every litre you spray comes
+    from the reclaim tanks.'
+  realWorldFact: Commercial car washes with water reclamation systems commonly reuse
+    well over half of their wash water.
+  cost: 3000
+  effect: 0
+  requires: {fileID: 0}
