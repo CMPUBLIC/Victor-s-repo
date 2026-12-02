@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2db7326c5811b46c7a0505080f64bfd8, type: 3}
+  m_Name: Strider
+  m_EditorClassIdentifier: 
+  machineId: strider
+  displayName: Strider
+  designation: Organic-legged recon walker
+  recoveredFrom: Abandoned jungle outpost
+  briefing: Left standing in the rainforest for years, this walker has become a trellis.
+    Cut the vines away at the stem - chemical weedkillers would end up in the groundwater.
+  modelPrefab: {fileID: 919132149155446097, guid: b90a342babf9444ea9a56ac076bd6786, type: 3}
+  modelEuler: {x: 0, y: 0, z: 0}
+  maskResolution: 512
+  grime: 2
+  grimeThickness: 1
+  basePay: 1800
+  toolScale: 0.6
+  recommendedTool: {fileID: 11400000, guid: 2fbe95188fdea4678bbbac8a87ad0f26, type: 2}
